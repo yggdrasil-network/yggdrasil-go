@@ -25,7 +25,8 @@ type linkQUICStream struct {
 }
 
 func (s *linkQUICStream) Close() error {
-	return s.Conn.CloseWithError(0, "link closed")
+	// CloseWithError is implemented on *quic.Conn and not *quic.Stream
+	return s.CloseWithError(0, "link closed")
 }
 
 type linkQUICListener struct {
