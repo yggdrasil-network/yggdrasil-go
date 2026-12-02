@@ -3,6 +3,7 @@
 package core
 
 import (
+	"fmt"
 	"syscall"
 
 	"golang.org/x/sys/unix"
@@ -16,13 +17,14 @@ func (t *linkTCP) tcpContext(network, address string, c syscall.RawConn) error {
 
 func (t *linkTCP) getControl(sintf string) func(string, string, syscall.RawConn) error {
 	return func(network, address string, c syscall.RawConn) error {
-		var err error
-		btd := func(fd uintptr) {
-			err = unix.BindToDevice(int(fd), sintf)
+		var bindErr error
+		if err := c.Control(func(fd uintptr) {
+			bindErr = unix.BindToDevice(int(fd), sintf)
+		}); err != nil {
+			return fmt.Errorf("access socket for source interface %q: %w", sintf, err)
 		}
-		_ = c.Control(btd)
-		if err != nil {
-			t.core.log.Debugln("Failed to set SO_BINDTODEVICE:", sintf)
+		if bindErr != nil {
+			return fmt.Errorf("bind to source interface %q: %w", sintf, bindErr)
 		}
 		return t.tcpContext(network, address, c)
 	}
