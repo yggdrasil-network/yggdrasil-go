@@ -3,6 +3,8 @@
 package core
 
 import (
+	"fmt"
+	"net"
 	"syscall"
 
 	"golang.org/x/sys/unix"
@@ -27,6 +29,32 @@ func (t *linkTCP) tcpContext(network, address string, c syscall.RawConn) error {
 	}
 }
 
-func (t *linkTCP) getControl(_ string) func(string, string, syscall.RawConn) error {
-	return t.tcpContext
+func (t *linkTCP) getControl(sintf string) func(string, string, syscall.RawConn) error {
+	return func(network, address string, c syscall.RawConn) error {
+		iface, err := net.InterfaceByName(sintf)
+		if err != nil {
+			return fmt.Errorf("look up source interface %q: %w", sintf, err)
+		}
+
+		var level, option int
+		switch network {
+		case "tcp4":
+			level, option = unix.IPPROTO_IP, unix.IP_BOUND_IF
+		case "tcp6":
+			level, option = unix.IPPROTO_IPV6, unix.IPV6_BOUND_IF
+		default:
+			return fmt.Errorf("bind to source interface %q: unsupported network %q", sintf, network)
+		}
+
+		var bindErr error
+		if err := c.Control(func(fd uintptr) {
+			bindErr = unix.SetsockoptInt(int(fd), level, option, iface.Index)
+		}); err != nil {
+			return fmt.Errorf("access socket for source interface %q: %w", sintf, err)
+		}
+		if bindErr != nil {
+			return fmt.Errorf("bind to source interface %q: %w", sintf, bindErr)
+		}
+		return t.tcpContext(network, address, c)
+	}
 }
