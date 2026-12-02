@@ -24,6 +24,10 @@ type linkQUICStream struct {
 	*quic.Stream
 }
 
+func (s *linkQUICStream) Close() error {
+	return s.Conn.CloseWithError(0, "link closed")
+}
+
 type linkQUICListener struct {
 	*quic.Listener
 	ch <-chan *linkQUICStream
@@ -68,6 +72,7 @@ func (l *linkQUIC) dial(ctx context.Context, url *url.URL, info linkInfo, option
 		}
 		qs, err := qc.OpenStreamSync(ctx)
 		if err != nil {
+			_ = qc.CloseWithError(1, "stream error")
 			return nil, err
 		}
 		return &linkQUICStream{
