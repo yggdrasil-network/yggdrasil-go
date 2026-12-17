@@ -68,6 +68,13 @@ func (c *Core) GetSelf() SelfInfo {
 	return self
 }
 
+func (c *Core) SetPeersCallback(cb func(int)) {
+	phony.Block(&c.links, func() {
+		c.links._peersCB = cb
+		c.links._notifyPeers()
+	})
+}
+
 func (c *Core) GetPeers() []PeerInfo {
 	peers := []PeerInfo{}
 	conns := map[net.Conn]network.DebugPeerInfo{}

@@ -34,6 +34,10 @@ func (tun *TunAdapter) read() {
 }
 
 func (tun *TunAdapter) queue() {
+	// Wake the writer when the core stops. Dummy interfaces have no writer.
+	if tun.ch != nil {
+		defer close(tun.ch)
+	}
 	for {
 		p := bufPool.Get().([]byte)[:bufPoolSize]
 		n, err := tun.rwc.Read(p)
@@ -59,7 +63,10 @@ func (tun *TunAdapter) write() {
 			n = 1 // Nothing queued up yet, wait for it instead
 		}
 		for i := 0; i < n; i++ {
-			msg := <-tun.ch
+			msg, ok := <-tun.ch
+			if !ok {
+				return
+			}
 			bufs[i] = append(bufs[i][:TUN_OFFSET_BYTES], msg...)
 			bufPool.Put(msg) // nolint:staticcheck
 		}

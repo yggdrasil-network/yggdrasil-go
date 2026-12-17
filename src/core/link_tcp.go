@@ -5,9 +5,12 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"runtime"
+	"slices"
 	"time"
 
 	"github.com/Arceliar/phony"
+	"github.com/wlynxg/anet"
 )
 
 type linkTCP struct {
@@ -66,22 +69,29 @@ func (l *linkTCP) dialerFor(dst *net.TCPAddr, sintf string) (*net.Dialer, error)
 		Control:   l.tcpContext,
 	}
 	if sintf != "" {
-		dialer.Control = l.getControl(sintf)
-		ief, err := net.InterfaceByName(sintf)
-		if err != nil {
-			// On mobile platforms (Android/iOS), InterfaceByName may fail due to
-			// permission restrictions (SELinux on Android), but for link-local
-			// addresses with zone identifiers, the zone is sufficient for routing
-			// and we can proceed without source binding
+		// Android can deny SO_BINDTODEVICE even when the link-local zone
+		// already selects the outgoing interface.
+		if runtime.GOOS != "android" || !dst.IP.IsLinkLocalUnicast() {
+			dialer.Control = l.getControl(sintf)
+		}
+		// anet v0.0.5 only exports InterfaceByName on Android so can't use
+		// net.InterfaceByName unfortunately.
+		interfaces, err := anet.Interfaces()
+		idx := slices.IndexFunc(interfaces, func(iface net.Interface) bool {
+			return iface.Name == sintf
+		})
+		if err != nil || idx == -1 {
+			// A scoped link-local destination can still be routed without a source address.
 			if dst.IP.IsLinkLocalUnicast() && dst.Zone != "" {
 				return dialer, nil
 			}
 			return nil, fmt.Errorf("interface %q not found", sintf)
 		}
-		if ief.Flags&net.FlagUp == 0 {
+		iface := &interfaces[idx]
+		if iface.Flags&net.FlagUp == 0 {
 			return nil, fmt.Errorf("interface %q is not up", sintf)
 		}
-		addrs, err := ief.Addrs()
+		addrs, err := anet.InterfaceAddrsByInterface(iface)
 		if err != nil {
 			// Same mobile platform handling for address lookup failures
 			if dst.IP.IsLinkLocalUnicast() && dst.Zone != "" {

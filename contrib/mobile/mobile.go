@@ -21,9 +21,7 @@ import (
 
 // Yggdrasil mobile package is meant to "plug the gap" for mobile support, as
 // Gomobile will not create headers for Swift/Obj-C etc if they have complex
-// (non-native) types. Therefore for iOS we will expose some nice simple
-// functions. Note that in the case of iOS we handle reading/writing to/from TUN
-// in Swift therefore we use the "dummy" TUN interface instead.
+// (non-native) types.
 type Yggdrasil struct {
 	core      *core.Core
 	iprwc     *ipv6rwc.ReadWriteCloser
@@ -129,50 +127,34 @@ func (m *Yggdrasil) StartJSON(configjson []byte) error {
 	return nil
 }
 
-// Send sends a packet to Yggdrasil. It should be a fully formed
-// IPv6 packet
-func (m *Yggdrasil) Send(p []byte) error {
-	if m.iprwc == nil {
-		return nil
+func (m *Yggdrasil) TakeOverTUN(fd int32) error {
+	options := []tun.SetupOption{
+		tun.FileDescriptor(fd),
+		tun.InterfaceMTU(m.iprwc.MTU()),
 	}
-	_, _ = m.iprwc.Write(p)
-	return nil
+	var err error
+	m.tun, err = tun.New(m.iprwc, m.logger, options...)
+	return err
 }
 
-// Send sends a packet from given buffer to Yggdrasil. From first byte up to length.
-func (m *Yggdrasil) SendBuffer(p []byte, length int) error {
-	if m.iprwc == nil {
-		return nil
-	}
-	if length < 0 || len(p) < length {
-		return nil
-	}
-	_, _ = m.iprwc.Write(p[:length])
-	return nil
+// PeersCallback receives the number of established peer connections.
+type PeersCallback interface {
+	OnPeersChanged(count int)
 }
 
-// Recv waits for and reads a packet coming from Yggdrasil. It
-// will be a fully formed IPv6 packet
-func (m *Yggdrasil) Recv() ([]byte, error) {
-	if m.iprwc == nil {
-		return nil, nil
+// SetPeersCallback reports the current count and subsequent changes.
+// Register after startup. Passing nil unregisters the listener.
+func (m *Yggdrasil) SetPeersCallback(cb PeersCallback) {
+	if cb == nil {
+		m.core.SetPeersCallback(nil)
+		return
 	}
-	var buf [65535]byte
-	n, _ := m.iprwc.Read(buf[:])
-	return buf[:n], nil
-}
-
-// Recv waits for and reads a packet coming from Yggdrasil to given buffer, returning size of packet
-func (m *Yggdrasil) RecvBuffer(buf []byte) (int, error) {
-	if m.iprwc == nil {
-		return 0, nil
-	}
-	n, _ := m.iprwc.Read(buf)
-	return n, nil
+	m.core.SetPeersCallback(cb.OnPeersChanged)
 }
 
 // Stop the mobile Yggdrasil instance
 func (m *Yggdrasil) Stop() error {
+	m.SetPeersCallback(nil)
 	logger := log.New(m.log, "", 0)
 	logger.EnableLevel("info")
 	logger.Infof("Stopping the mobile Yggdrasil instance %s", "")

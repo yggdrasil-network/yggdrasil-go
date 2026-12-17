@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"github.com/vishvananda/netlink"
+	"golang.org/x/sys/unix"
 	wgtun "golang.zx2c4.com/wireguard/tun"
 )
 
@@ -32,9 +33,20 @@ func (tun *TunAdapter) setup(ifname string, addr string, mtu uint64) error {
 	return nil
 }
 
-// Configures the "utun" adapter from an existing file descriptor.
-func (tun *TunAdapter) setupFD(fd int32, addr string, mtu uint64) error {
-	return fmt.Errorf("setup via FD not supported on this platform")
+func (tun *TunAdapter) setupFD(fd int32, _ string, mtu uint64) error {
+	dup, err := unix.FcntlInt(uintptr(fd), unix.F_DUPFD_CLOEXEC, 0)
+	if err != nil {
+		return fmt.Errorf("failed to duplicate TUN descriptor: %w", err)
+	}
+	// WireGuard sets O_NONBLOCK and wraps the duplicate in an os.File.
+	// The caller already manages the address, MTU and link state.
+	iface, _, err := wgtun.CreateUnmonitoredTUNFromFD(dup)
+	if err != nil {
+		return fmt.Errorf("failed to open TUN descriptor: %w", err)
+	}
+	tun.iface = iface
+	tun.mtu = mtu
+	return nil
 }
 
 // Configures the TUN adapter with the correct IPv6 address and MTU. Netlink

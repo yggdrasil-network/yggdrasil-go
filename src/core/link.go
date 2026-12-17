@@ -32,17 +32,30 @@ const minimumBackoffLimit = time.Second * 5
 
 type links struct {
 	phony.Inbox
-	core  *Core
-	tcp   *linkTCP   // TCP interface support
-	tls   *linkTLS   // TLS interface support
-	unix  *linkUNIX  // UNIX interface support
-	socks *linkSOCKS // SOCKS interface support
-	quic  *linkQUIC  // QUIC interface support
-	ws    *linkWS    // WS interface support
-	wss   *linkWSS   // WSS interface support
+	core   *Core
+	notifs phony.Inbox // Run callbacks outside the links actor.
+	tcp    *linkTCP    // TCP interface support
+	tls    *linkTLS    // TLS interface support
+	unix   *linkUNIX   // UNIX interface support
+	socks  *linkSOCKS  // SOCKS interface support
+	quic   *linkQUIC   // QUIC interface support
+	ws     *linkWS     // WS interface support
+	wss    *linkWSS    // WSS interface support
 	// _links can only be modified safely from within the links actor
 	_links     map[linkInfo]*link // *link is nil if connection in progress
 	_listeners map[*Listener]context.CancelFunc
+	// _peers can only be modified safely from within the links notifs actor
+	_peers   int
+	_peersCB func(int)
+}
+
+func (l *links) _notifyPeers() {
+	if callback := l._peersCB; callback != nil {
+		count := l._peers
+		l.notifs.Act(nil, func() {
+			callback(count)
+		})
+	}
 }
 
 type linkProtocol interface {
@@ -696,6 +709,15 @@ func (l *links) handler(linkType linkType, options linkOptions, conn net.Conn, s
 	if success != nil {
 		success()
 	}
+
+	l.Act(nil, func() {
+		l._peers++
+		l._notifyPeers()
+	})
+	defer l.Act(nil, func() {
+		l._peers--
+		l._notifyPeers()
+	})
 
 	err = l.core.HandleConn(meta.publicKey, conn, priority)
 	switch err {
