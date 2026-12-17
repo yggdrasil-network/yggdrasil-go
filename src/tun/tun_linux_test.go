@@ -36,7 +36,11 @@ func TestSetupFD(t *testing.T) {
 	if err := adapter.setupFD(int32(fd), "", 1280); err != nil {
 		t.Fatal(err)
 	}
-	defer adapter.Stop()
+	t.Cleanup(func() {
+		if err := adapter.Stop(); err != nil {
+			t.Errorf("stop TUN adapter: %v", err)
+		}
+	})
 	if err := unix.Close(fd); err != nil {
 		t.Fatal(err)
 	}
