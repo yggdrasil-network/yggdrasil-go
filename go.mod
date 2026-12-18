@@ -3,7 +3,7 @@ module github.com/yggdrasil-network/yggdrasil-go
 go 1.26.0
 
 require (
-	github.com/Arceliar/ironwood v0.0.0-20261023231900-0712eccbb962
+	github.com/Arceliar/ironwood v0.0.0-20261218233329-0fe88f8f820c
 	github.com/Arceliar/phony v0.0.0-20220903101357-530938a4b13d
 	github.com/cheggaaa/pb/v3 v3.3.0
 	github.com/coder/websocket v1.8.15
