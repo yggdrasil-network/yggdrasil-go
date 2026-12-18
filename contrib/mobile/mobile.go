@@ -78,7 +78,7 @@ func (m *Yggdrasil) StartJSON(configjson []byte) error {
 		for _, allowed := range m.config.AllowedPublicKeys {
 			k, err := hex.DecodeString(allowed)
 			if err != nil {
-				panic(err)
+				return err
 			}
 			options = append(options, core.AllowedPublicKey(k[:]))
 		}
@@ -88,7 +88,7 @@ func (m *Yggdrasil) StartJSON(configjson []byte) error {
 		var err error
 		m.core, err = core.New(m.config.Certificate, logger, options...)
 		if err != nil {
-			panic(err)
+			return err
 		}
 		address, subnet := m.core.Address(), m.core.Subnet()
 		logger.Infof("Your public key is %s", hex.EncodeToString(m.core.PublicKey()))
