@@ -211,7 +211,8 @@ func (c *Core) AddPeer(u *url.URL, sintf string) error {
 	return c.links.add(u, sintf, linkTypePersistent)
 }
 
-// RemovePeer removes a peer. The peer should be specified in URI format, see AddPeer.
+// RemovePeer removes a configured peer using the URI and interface passed to AddPeer.
+// It returns ErrLinkNotConfigured for incoming connections and peers added by CallPeer.
 // The peer is not disconnected immediately.
 func (c *Core) RemovePeer(u *url.URL, sintf string) error {
 	return c.links.remove(u, sintf, linkTypePersistent)

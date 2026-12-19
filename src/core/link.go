@@ -426,7 +426,7 @@ func (l *links) add(u *url.URL, sintf string, linkType linkType) error {
 	return retErr
 }
 
-func (l *links) remove(u *url.URL, sintf string, _ linkType) error {
+func (l *links) remove(u *url.URL, sintf string, linkType linkType) error {
 	var retErr error
 	phony.Block(l, func() {
 		// Generate the link info and see whether we think we already
@@ -440,7 +440,7 @@ func (l *links) remove(u *url.URL, sintf string, _ linkType) error {
 		// If this peer is already configured then we will close the
 		// connection and stop it from retrying.
 		state, ok := l._links[info]
-		if ok && state != nil {
+		if ok && state != nil && state.linkType == linkType {
 			state.cancel()
 			if conn := state._conn; conn != nil {
 				retErr = conn.Close()
