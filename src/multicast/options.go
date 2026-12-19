@@ -5,7 +5,7 @@ import "regexp"
 func (m *Multicast) _applyOption(opt SetupOption) {
 	switch v := opt.(type) {
 	case MulticastInterface:
-		m.config._interfaces[v] = struct{}{}
+		m.config._interfaces = append(m.config._interfaces, v)
 	case GroupAddress:
 		m.config._groupAddr = v
 	}

@@ -35,7 +35,7 @@ type Multicast struct {
 	_timer      *time.Timer
 	config      struct {
 		_groupAddr  GroupAddress
-		_interfaces map[MulticastInterface]struct{}
+		_interfaces []MulticastInterface
 	}
 }
 
@@ -67,7 +67,6 @@ func New(core *core.Core, log core.Logger, opts ...SetupOption) (*Multicast, err
 		_listeners:  make(map[string]*listenerInfo),
 		_interfaces: make(map[string]*interfaceInfo),
 	}
-	m.config._interfaces = map[MulticastInterface]struct{}{}
 	m.config._groupAddr = GroupAddress("[ff02::114]:9001")
 	for _, opt := range opts {
 		m._applyOption(opt)
@@ -84,7 +83,7 @@ func (m *Multicast) _start() error {
 		return fmt.Errorf("multicast module is already started")
 	}
 	var anyEnabled bool
-	for intf := range m.config._interfaces {
+	for _, intf := range m.config._interfaces {
 		anyEnabled = anyEnabled || intf.Beacon || intf.Listen
 	}
 	if !anyEnabled {
@@ -206,14 +205,12 @@ func (m *Multicast) _getAllowedInterfaces() map[string]*interfaceInfo {
 		case iface.Flags&net.FlagPointToPoint != 0:
 			continue // Ignore point-to-point interfaces
 		}
-		for ifcfg := range m.config._interfaces {
-			// Compile each regular expression
-			// Does the interface match the regular expression? Store it if so
-			if !ifcfg.Beacon && !ifcfg.Listen {
-				continue
-			}
+		for _, ifcfg := range m.config._interfaces {
 			if !ifcfg.Regex.MatchString(iface.Name) {
 				continue
+			}
+			if !ifcfg.Beacon && !ifcfg.Listen {
+				break
 			}
 			hasher, err := blake2b.New512([]byte(ifcfg.Password))
 			if err != nil {
