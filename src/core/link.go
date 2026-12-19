@@ -42,7 +42,7 @@ type links struct {
 	ws     *linkWS     // WS interface support
 	wss    *linkWSS    // WSS interface support
 	// _links can only be modified safely from within the links actor
-	_links     map[linkInfo]*link // *link is nil if connection in progress
+	_links     map[linkInfo]*link
 	_listeners map[*Listener]context.CancelFunc
 	// _peers can only be modified safely from within the links notifs actor
 	_peers   int
@@ -65,8 +65,9 @@ type linkProtocol interface {
 
 // linkInfo is used as a map key
 type linkInfo struct {
-	uri   string // Peering URI in complete form
-	sintf string // Peering source interface (i.e. from InterfacePeers)
+	linkType linkType // Persistent, ephemeral or incoming
+	uri      string   // Peering URI in complete form
+	sintf    string   // Peering source interface (i.e. from InterfacePeers)
 }
 
 // link tracks the state of a connection, either persistent or non-persistent
@@ -74,7 +75,6 @@ type link struct {
 	ctx       context.Context    // Connection context
 	cancel    context.CancelFunc // Stop future redial attempts (when peer removed)
 	kick      chan struct{}      // Attempt to reconnect now, if backing off
-	linkType  linkType           // Type of link, i.e. outbound/inbound, persistent/ephemeral
 	linkProto string             // Protocol carrier of link, e.g. TCP, AWDL
 	// The remaining fields can only be modified safely from within the links actor
 	_conn    *linkConn // Connected link, if any, nil if not connected
@@ -180,8 +180,9 @@ func (l *links) add(u *url.URL, sintf string, linkType linkType) error {
 		// have an open peering to this peer.
 		lu := urlForLinkInfo(*u)
 		info := linkInfo{
-			uri:   lu.String(),
-			sintf: sintf,
+			linkType: linkType,
+			uri:      lu.String(),
+			sintf:    sintf,
 		}
 
 		// Collect together the link options, these are global options
@@ -246,8 +247,13 @@ func (l *links) add(u *url.URL, sintf string, linkType linkType) error {
 		// the existing peer state. Try to kick the peer if possible,
 		// which will cause an immediate connection attempt if it is
 		// backing off for some reason.
-		state, ok := l._links[info]
-		if ok && state != nil {
+		state := l._links[info]
+		if p, ok := l._links[linkInfo{linkTypePersistent, info.uri, info.sintf}]; ok && p != nil {
+			// Looks like this peer is already a configured peer, so
+			// try to kick it rather than adding it again.
+			state = p
+		}
+		if state != nil {
 			select {
 			case state.kick <- struct{}{}:
 			default:
@@ -260,7 +266,6 @@ func (l *links) add(u *url.URL, sintf string, linkType linkType) error {
 		// in progress (if any), any error details and a context that
 		// lets the link be cancelled later.
 		state = &link{
-			linkType:  linkType,
 			linkProto: strings.ToUpper(u.Scheme),
 			kick:      make(chan struct{}),
 		}
@@ -375,19 +380,11 @@ func (l *links) add(u *url.URL, sintf string, linkType linkType) error {
 
 				// Update the link state with our newly wrapped connection.
 				// Clear the error state.
-				var doRet bool
 				phony.Block(l, func() {
-					if state._conn != nil {
-						// If a peering has come up in this time, abort this one.
-						doRet = true
-					}
 					state._conn = lc
 					state._err = nil
 					state._errtime = time.Now()
 				})
-				if doRet {
-					return
-				}
 
 				// Give the connection to the handler. The handler will block
 				// for the lifetime of the connection.
@@ -437,14 +434,15 @@ func (l *links) remove(u *url.URL, sintf string, linkType linkType) error {
 		// have an open peering to this peer.
 		lu := urlForLinkInfo(*u)
 		info := linkInfo{
-			uri:   lu.String(),
-			sintf: sintf,
+			linkType: linkType,
+			uri:      lu.String(),
+			sintf:    sintf,
 		}
 
 		// If this peer is already configured then we will close the
 		// connection and stop it from retrying.
 		state, ok := l._links[info]
-		if ok && state != nil && state.linkType == linkType {
+		if ok && state != nil {
 			state.cancel()
 			if conn := state._conn; conn != nil {
 				retErr = conn.Close()
@@ -534,29 +532,21 @@ func (l *links) listen(u *url.URL, sintf string, local bool) (*Listener, error) 
 				pu.Host = conn.RemoteAddr().String()
 				lu := urlForLinkInfo(pu)
 				info := linkInfo{
-					uri:   lu.String(),
-					sintf: sintf,
+					linkType: linkTypeIncoming,
+					uri:      lu.String(),
+					sintf:    sintf,
 				}
 
-				// If there's an existing link state for this link, get it.
-				// If this node is already connected to us, just drop the
-				// connection. This prevents duplicate peerings.
+				// Drop duplicate incoming connections to this endpoint.
 				var lc *linkConn
 				var state *link
 				phony.Block(l, func() {
-					var ok bool
-					state, ok = l._links[info]
-					if !ok || state == nil {
-						state = &link{
-							linkType:  linkTypeIncoming,
-							linkProto: strings.ToUpper(u.Scheme),
-							kick:      make(chan struct{}),
-						}
-					}
-					if state._conn != nil {
-						// If a connection has come up in this time, abort
-						// this one.
+					if l._links[info] != nil {
 						return
+					}
+					state = &link{
+						linkProto: strings.ToUpper(u.Scheme),
+						kick:      make(chan struct{}),
 					}
 
 					// The linkConn wrapper allows us to track the number of

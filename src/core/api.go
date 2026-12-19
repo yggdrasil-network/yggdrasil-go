@@ -93,7 +93,7 @@ func (c *Core) GetPeers() []PeerInfo {
 			if c := state._conn; c != nil {
 				conn = c
 				peerinfo.Up = true
-				peerinfo.Inbound = state.linkType == linkTypeIncoming
+				peerinfo.Inbound = info.linkType == linkTypeIncoming
 				peerinfo.RXBytes = atomic.LoadUint64(&c.rx)
 				peerinfo.TXBytes = atomic.LoadUint64(&c.tx)
 				peerinfo.RXRate = atomic.LoadUint64(&c.rxrate)
