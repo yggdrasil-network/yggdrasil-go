@@ -242,7 +242,7 @@ func (m *Multicast) _getAllowedInterfaces() map[string]*interfaceInfo {
 func (m *Multicast) AnnounceNow() {
 	phony.Block(m, func() {
 		if m._timer != nil && !m._timer.Stop() {
-			<-m._timer.C
+			return
 		}
 		m.Act(nil, m._announce)
 	})
