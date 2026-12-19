@@ -139,6 +139,10 @@ func (m *Multicast) _stop() error {
 		return nil
 	}
 	m.log.Infoln("Stopping multicast module")
+	for name, info := range m._listeners {
+		info.listener.Cancel()
+		delete(m._listeners, name)
+	}
 	if m.sock != nil {
 		m.sock.Close()
 	}
