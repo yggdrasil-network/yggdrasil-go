@@ -192,11 +192,11 @@ func (l *links) add(u *url.URL, sintf string, linkType linkType) error {
 		}
 		for _, pubkey := range u.Query()["key"] {
 			sigPub, err := hex.DecodeString(pubkey)
-			if err != nil {
+			var sigPubKey keyArray
+			if err != nil || len(sigPub) != len(sigPubKey) {
 				retErr = ErrLinkPinnedKeyInvalid
 				return
 			}
-			var sigPubKey keyArray
 			copy(sigPubKey[:], sigPub)
 			if options.pinnedEd25519Keys == nil {
 				options.pinnedEd25519Keys = map[keyArray]struct{}{}
