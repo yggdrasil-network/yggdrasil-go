@@ -293,6 +293,9 @@ func (l *links) add(u *url.URL, sintf string, linkType linkType) error {
 			}
 			select {
 			case <-state.kick:
+				if backoff < 0 {
+					backoff = 0
+				}
 				return true
 			case <-state.ctx.Done():
 				return false
