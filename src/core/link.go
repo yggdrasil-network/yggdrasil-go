@@ -572,14 +572,14 @@ func (l *links) listen(u *url.URL, sintf string, local bool) (*Listener, error) 
 					// Store the state of the link so that it can be queried later.
 					l._links[info] = state
 				})
+				if lc == nil {
+					return
+				}
 				defer phony.Block(l, func() {
 					if l._links[info] == state {
 						delete(l._links, info)
 					}
 				})
-				if lc == nil {
-					return
-				}
 
 				// Give the connection to the handler. The handler will block
 				// for the lifetime of the connection.
