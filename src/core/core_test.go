@@ -414,7 +414,7 @@ func TestPeerCountCallback(t *testing.T) {
 		t.Fatal(err)
 	}
 	peer := &url.URL{Scheme: "tcp", Host: listener.Addr().String()}
-	if err := b.CallPeer(peer, ""); err != nil {
+	if err := b.AddPeer(peer, ""); err != nil {
 		t.Fatal(err)
 	}
 	expect(inbound, 1)
