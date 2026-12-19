@@ -319,6 +319,7 @@ func (l *links) add(u *url.URL, sintf string, linkType linkType) error {
 					delete(l._links, info)
 				}
 			})
+			defer state.cancel()
 
 			// This loop will run each and every time we want to attempt
 			// a connection to this peer.
