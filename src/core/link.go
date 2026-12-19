@@ -380,11 +380,20 @@ func (l *links) add(u *url.URL, sintf string, linkType linkType) error {
 
 				// Update the link state with our newly wrapped connection.
 				// Clear the error state.
+				var matches bool
 				phony.Block(l, func() {
+					if l._links[info] != state || state.ctx.Err() != nil {
+						return
+					}
 					state._conn = lc
 					state._err = nil
 					state._errtime = time.Now()
+					matches = true
 				})
+				if !matches {
+					_ = lc.Close()
+					return
+				}
 
 				// Give the connection to the handler. The handler will block
 				// for the lifetime of the connection.
@@ -444,6 +453,7 @@ func (l *links) remove(u *url.URL, sintf string, linkType linkType) error {
 		state, ok := l._links[info]
 		if ok && state != nil {
 			state.cancel()
+			delete(l._links, info)
 			if conn := state._conn; conn != nil {
 				retErr = conn.Close()
 			}
