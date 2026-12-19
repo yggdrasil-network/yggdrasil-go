@@ -36,11 +36,12 @@ type wsServer struct {
 }
 
 func (l *linkWSListener) Accept() (net.Conn, error) {
-	qs := <-l.ch
-	if qs == nil {
-		return nil, context.Canceled
+	select {
+	case conn := <-l.ch:
+		return conn, nil
+	case <-l.ctx.Done():
+		return nil, net.ErrClosed
 	}
-	return qs, nil
 }
 
 func (l *linkWSListener) Addr() net.Addr {
@@ -71,8 +72,11 @@ func (s *wsServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.ch <- &linkWSConn{
-		Conn: websocket.NetConn(s.ctx, c, websocket.MessageBinary),
+	conn := &linkWSConn{Conn: websocket.NetConn(s.ctx, c, websocket.MessageBinary)}
+	select {
+	case s.ch <- conn:
+	case <-s.ctx.Done():
+		_ = c.CloseNow()
 	}
 }
 

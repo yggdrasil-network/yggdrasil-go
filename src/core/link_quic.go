@@ -31,15 +31,17 @@ func (s *linkQUICStream) Close() error {
 
 type linkQUICListener struct {
 	*quic.Listener
-	ch <-chan *linkQUICStream
+	ctx context.Context
+	ch  <-chan *linkQUICStream
 }
 
 func (l *linkQUICListener) Accept() (net.Conn, error) {
-	qs := <-l.ch
-	if qs == nil {
-		return nil, context.Canceled
+	select {
+	case qs := <-l.ch:
+		return qs, nil
+	case <-l.ctx.Done():
+		return nil, net.ErrClosed
 	}
-	return qs, nil
 }
 
 func (l *links) newLinkQUIC() *linkQUIC {
@@ -91,20 +93,16 @@ func (l *linkQUIC) listen(ctx context.Context, url *url.URL, _ string) (net.List
 	ch := make(chan *linkQUICStream)
 	lql := &linkQUICListener{
 		Listener: ql,
+		ctx:      ctx,
 		ch:       ch,
 	}
 	go func() {
 		for {
 			qc, err := ql.Accept(ctx)
-			switch err {
-			case context.Canceled, context.DeadlineExceeded:
-				ql.Close()
-				fallthrough
-			case quic.ErrServerClosed:
+			if err != nil {
 				return
-			case nil:
-				go l.waitForStream(ctx, qc, ch)
 			}
+			go l.waitForStream(ctx, qc, ch)
 		}
 	}()
 	return lql, nil
