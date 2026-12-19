@@ -735,7 +735,7 @@ func (l *links) handler(linkType linkType, options linkOptions, conn net.Conn, s
 	return err
 }
 
-func (l *links) findSuitableIP(url *url.URL, fn func(hostname string, ip net.IP, port int) (net.Conn, error)) (net.Conn, error) {
+func (l *links) findSuitableIP(ctx context.Context, url *url.URL, fn func(hostname string, ip net.IP, port int) (net.Conn, error)) (net.Conn, error) {
 	host, p, err := net.SplitHostPort(url.Host)
 	if err != nil {
 		return nil, err
@@ -744,7 +744,7 @@ func (l *links) findSuitableIP(url *url.URL, fn func(hostname string, ip net.IP,
 	if err != nil {
 		return nil, err
 	}
-	resp, err := net.LookupIP(host)
+	resp, err := net.DefaultResolver.LookupIP(ctx, "ip", host)
 	if err != nil {
 		return nil, err
 	}
