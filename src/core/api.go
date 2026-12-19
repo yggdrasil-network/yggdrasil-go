@@ -92,7 +92,6 @@ func (c *Core) GetPeers() []PeerInfo {
 			peerinfo.LastErrorTime = state._errtime
 			if c := state._conn; c != nil {
 				conn = c
-				peerinfo.Up = true
 				peerinfo.Inbound = info.linkType == linkTypeIncoming
 				peerinfo.RXBytes = atomic.LoadUint64(&c.rx)
 				peerinfo.TXBytes = atomic.LoadUint64(&c.tx)
@@ -101,6 +100,7 @@ func (c *Core) GetPeers() []PeerInfo {
 				peerinfo.Uptime = time.Since(c.up)
 			}
 			if p, ok := conns[conn]; ok {
+				peerinfo.Up = true
 				peerinfo.Key = p.Key
 				peerinfo.Root = p.Root
 				peerinfo.Port = p.Port
