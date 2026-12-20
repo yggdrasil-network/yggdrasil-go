@@ -46,6 +46,8 @@ jobs:
         uses: github/codeql-action/analyze@v2
 
   build-linux:
+    env:
+      CGO_ENABLED: "0"
     strategy:
       fail-fast: false
       matrix:
@@ -70,6 +72,8 @@ jobs:
         run: go test -v ./...
 
   build-windows:
+    env:
+      CGO_ENABLED: "0"
     strategy:
       fail-fast: false
       matrix:
@@ -118,6 +122,8 @@ jobs:
         run: go test -v ./...
 
   build-bsd:
+    env:
+      CGO_ENABLED: "0"
     strategy:
       fail-fast: false
       matrix:

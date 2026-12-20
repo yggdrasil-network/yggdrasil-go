@@ -58,6 +58,7 @@ jobs:
 
       - name: Build package
         env:
+          CGO_ENABLED: "0"
           PKGARCH: ${{ matrix.pkgarch }}
         run: sh contrib/deb/generate.sh
 
@@ -125,6 +126,8 @@ jobs:
         run: choco install unzip -y
 
       - name: Build package
+        env:
+          CGO_ENABLED: "0"
         run: sh contrib/msi/build-msi.sh ${{ matrix.pkgarch }}
 
       - name: Upload artifacts
@@ -161,6 +164,7 @@ jobs:
 
       - name: Build package
         env:
+          CGO_ENABLED: "0"
           BUILDDIR_YGG: /home/runner/work/yggdrasil-go/yggdrasil-go/yggdrasil
         run: cd /home/runner/work/yggdrasil-go/yggdrasil-go/vyatta-yggdrasil && ./build-${{ matrix.pkgarch }}
 
