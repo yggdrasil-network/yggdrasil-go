@@ -26,6 +26,36 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - in case of vulnerabilities.
 -->
 
+## [0.5.16] - 2026-12-20
+
+### Changed
+
+* Upgrade dependencies
+* Reduced memory usage
+  * Size send buffers for the entire packet up front to improve buffer pool reuse and avoid extra allocations
+  * Reduce copies in packet queues and clear references to removed packets so the GC can reclaim buffers sooner
+  * Recycle pooled packet buffers even when the TUN interface is disabled
+  * Release temporary peer state when connection attempts finish and close QUIC connections when stream setup fails
+
+### Fixed
+
+* Routing algorithm fixes
+  * When multiple links reach the same peer, routing now consistently honours the configured link priorities
+  * Nodes now update their routing coordinates when they reconnect to the same parent and receive a different port
+  * Packets and route updates that reach the correct node are now accepted even if they carry outdated routing coordinates
+  * Broken paths can now recover even when the destination's routing coordinates haven't changed
+  * Recently refreshed paths and pending lookups no longer expire prematurely when an old timer fires
+* On macOS, `InterfacePeers` now binds TCP connections to the specified interface correctly
+* On Linux, `InterfacePeers` connection attempts now fail with an error if the socket cannot bind to the specified interface
+* `getPeers` now reports peers as up only after the handshake completes
+* Adding a peer now rejects pinned public keys of the wrong length in the `?key=` URI parameter
+* Fix race condition when adding and removing peers quickly and prevent duplicate or incoming connections from interfering with configured peers
+* If a node tries to connect to itself, a manual retry now restores automatic retries for that peer
+* Cancelling a connection attempt now also cancels pending DNS lookups
+* Fix a deadlock when requesting an immediate multicast announcement and close multicast listeners on shutdown
+* The mobile bindings now return errors for malformed `AllowedPublicKeys` entries and core startup failures instead of panicking
+* Fix default configuration generation and file permissions in the Debian systemd service
+
 ## [0.5.15] - 2026-10-24
 
 * Go 1.26 is now required to build Yggdrasil
