@@ -42,14 +42,14 @@ func (tun *TunAdapter) queue() {
 		p := bufPool.Get().([]byte)[:bufPoolSize]
 		n, err := tun.rwc.Read(p)
 		if err != nil {
-			bufPool.Put(p)
+			bufPool.Put(p) // nolint:staticcheck
 			tun.log.Errorln("Exiting TUN writer due to core read error:", err)
 			return
 		}
 		if tun.ch != nil {
 			tun.ch <- p[:n]
 		} else {
-			bufPool.Put(p)
+			bufPool.Put(p) // nolint:staticcheck
 		}
 	}
 }
