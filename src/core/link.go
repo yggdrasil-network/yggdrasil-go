@@ -169,6 +169,7 @@ const ErrLinkMaxBackoffInvalid = linkError("max backoff duration invalid")
 const ErrLinkSNINotSupported = linkError("SNI not supported on this link type")
 const ErrLinkNoSuitableIPs = linkError("peer has no suitable addresses")
 const ErrLinkToSelf = linkError("node cannot connect to self")
+const ErrLinkResolutionModeInvalid = linkError("invalid domain resolution mode")
 
 func (l *links) add(u *url.URL, sintf string, linkType linkType) error {
 	if _, err := l.dialerFor(u); err != nil {
@@ -226,6 +227,7 @@ func (l *links) add(u *url.URL, sintf string, linkType linkType) error {
 			}
 			options.maxBackoff = d
 		}
+
 		// SNI headers must contain hostnames and not IP addresses, so we must make sure
 		// that we do not populate the SNI with an IP literal. We do this by splitting
 		// the host-port combo from the query option and then seeing if it parses to an
@@ -735,6 +737,21 @@ func (l *links) handler(linkType linkType, options linkOptions, conn net.Conn, s
 	return err
 }
 
+// Determine (if explicitly requested) what domain record type
+// should be preferred when resolving the peer's domain.
+func getNetworkForResolver(u *url.URL) (string, error) {
+	switch strings.ToLower(u.Query().Get("resolve")) {
+	case "":
+		return "ip", nil
+	case "a":
+		return "ip4", nil
+	case "aaaa":
+		return "ip6", nil
+	default:
+		return "", ErrLinkResolutionModeInvalid
+	}
+}
+
 func (l *links) findSuitableIP(ctx context.Context, url *url.URL, fn func(hostname string, ip net.IP, port int) (net.Conn, error)) (net.Conn, error) {
 	host, p, err := net.SplitHostPort(url.Host)
 	if err != nil {
@@ -744,7 +761,12 @@ func (l *links) findSuitableIP(ctx context.Context, url *url.URL, fn func(hostna
 	if err != nil {
 		return nil, err
 	}
-	resp, err := net.DefaultResolver.LookupIP(ctx, "ip", host)
+	network, err := getNetworkForResolver(url)
+	if err != nil {
+		return nil, err
+	}
+
+	resp, err := net.DefaultResolver.LookupIP(ctx, network, host)
 	if err != nil {
 		return nil, err
 	}
